@@ -1,0 +1,51 @@
+name: Nexora preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: MSHARIQSIDDIQUI/nexora-ai
+          ref: b1f3f5b9277ce8dd7cb231024db9614ce81f7356
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build frontend
+        working-directory: core
+        run: |
+          npm install
+          npx tsc --noEmit
+          npm run build
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('dist/index.html')
+          s=p.read_text()
+          banner='<div role="status" style="background:#7c4515;color:white;padding:12px;text-align:center;font:15px system-ui">Public frontend preview — Python backend, live SEO, CRM and server-generated files are unavailable. Use fictional data only.</div>'
+          p.write_text(s.replace('<body>', '<body>'+banner, 1))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: core/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
